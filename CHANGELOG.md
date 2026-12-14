@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.4.0] - 2026-12-14
+
+### Added
+
+- `MCP_HTTP_ALLOWED_HOSTS`: comma-separated extra `Host` header values accepted by the HTTP
+  transport, to serve clients that reach the server through a private name such as a Kubernetes
+  Service (`sentry-mcp:7307`). Loopback names stay accepted.
+
+### Changed
+
+- `startHttpServer` resolves with the `http.Server` it started.
+
 ## [1.3.0] - 2026-10-29
 
 ### Added

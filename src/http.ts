@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto"
-import { createServer, type IncomingMessage } from "node:http"
+import { createServer, type IncomingMessage, type Server } from "node:http"
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js"
 import { isInitializeRequest } from "@modelcontextprotocol/sdk/types.js"
@@ -8,6 +8,8 @@ export interface HttpOptions {
   host: string
   port: number
   path: string
+  /** Extra `Host` header values accepted, e.g. a cluster Service name (`sentry-mcp:7307`). */
+  allowedHosts: string[]
 }
 
 export function httpOptionsFromEnv(): HttpOptions {
@@ -19,6 +21,10 @@ export function httpOptionsFromEnv(): HttpOptions {
     host: process.env.MCP_HTTP_HOST ?? "127.0.0.1",
     port,
     path: process.env.MCP_HTTP_PATH ?? "/mcp",
+    allowedHosts: (process.env.MCP_HTTP_ALLOWED_HOSTS ?? "")
+      .split(",")
+      .map((h) => h.trim())
+      .filter((h) => h !== ""),
   }
 }
 
@@ -34,10 +40,10 @@ async function readJsonBody(req: IncomingMessage): Promise<unknown> {
  * McpServer, since a server connects to a single transport).
  */
 export function startHttpServer(createMcpServer: () => McpServer, options: HttpOptions) {
-  const { host, port, path } = options
+  const { host, port, path, allowedHosts: extraHosts } = options
   const transports = new Map<string, StreamableHTTPServerTransport>()
-  // Loopback by default: the Host check blocks DNS rebinding from a browser page.
-  const allowedHosts = [`${host}:${port}`, `localhost:${port}`, `127.0.0.1:${port}`]
+  // The Host check blocks DNS rebinding from a browser page: only loopback and the listed names pass.
+  const allowedHosts = [`${host}:${port}`, `localhost:${port}`, `127.0.0.1:${port}`, ...extraHosts]
 
   const httpServer = createServer(async (req, res) => {
     try {
@@ -82,11 +88,11 @@ export function startHttpServer(createMcpServer: () => McpServer, options: HttpO
     }
   })
 
-  return new Promise<void>((resolve, reject) => {
+  return new Promise<Server>((resolve, reject) => {
     httpServer.once("error", reject)
     httpServer.listen(port, host, () => {
       console.error(`Self-hosted Sentry MCP server listening on http://${host}:${port}${path}`)
-      resolve()
+      resolve(httpServer)
     })
   })
 }
